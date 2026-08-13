@@ -12,9 +12,10 @@ import {
   ClipboardCheck,
   Lightbulb,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react'
 import { useAppStore, type RunStep } from './app-store'
-import { extractTextFromFile } from '@/lib/file-utils'
+import { extractTextFromFile, isLikelyAssignment } from '@/lib/file-utils'
 import { FeedbackViewer } from './feedback-viewer'
 import { cn } from '@/lib/utils'
 
@@ -41,13 +42,23 @@ export function ProcessorView() {
   const [content, setContent] = useState('')
   const [fileName, setFileName] = useState<string | undefined>()
   const [dragging, setDragging] = useState(false)
+  const [invalidFile, setInvalidFile] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const handleFiles = useCallback(async (files: FileList | null) => {
     if (!files?.length) return
     const file = files[0]
-    setFileName(file.name)
     const text = await extractTextFromFile(file)
+
+    if (!isLikelyAssignment(text)) {
+      setInvalidFile(true)
+      setFileName(undefined)
+      setContent('')
+      return
+    }
+
+    setInvalidFile(false)
+    setFileName(file.name)
     setContent(text)
   }, [])
 
@@ -67,6 +78,7 @@ export function ProcessorView() {
     setRubric('Correctness & Accuracy, Complexity Analysis, Clarity & Structure, Originality')
     setContent(SAMPLE_TEXT)
     setFileName('avl_report.txt')
+    setInvalidFile(false)
   }
 
   const canRun = (content.trim().length > 0 || fileName) && assignmentTitle.trim() && !isEvaluating
@@ -112,7 +124,9 @@ export function ProcessorView() {
               'group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all',
               dragging
                 ? 'border-primary bg-primary/10 scale-[1.01]'
-                : 'border-border bg-card hover:border-primary/50 hover:bg-muted/40',
+                : invalidFile
+                  ? 'border-destructive bg-destructive/5 hover:bg-destructive/10'
+                  : 'border-border bg-card hover:border-primary/50 hover:bg-muted/40',
             )}
           >
             <input
@@ -122,20 +136,44 @@ export function ProcessorView() {
               className="hidden"
               onChange={(e) => handleFiles(e.target.files)}
             />
-            <div
-              className={cn(
-                'flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary transition-transform',
-                dragging && 'scale-110',
-              )}
-            >
-              <UploadCloud className="size-7" />
-            </div>
-            <p className="mt-3 text-sm font-medium">
-              Drag & drop or <span className="text-primary">browse</span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              PDF, CSV, TXT, or Images (OCR-ready via Tesseract)
-            </p>
+            {invalidFile ? (
+              <>
+                <div className="flex size-14 items-center justify-center rounded-2xl bg-destructive/15 text-destructive">
+                  <AlertTriangle className="size-7" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-destructive">Invalid Assignment</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This file doesn't appear to be an assignment. Please upload a valid document.
+                </p>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setInvalidFile(false)
+                    if (inputRef.current) inputRef.current.value = ''
+                  }}
+                  className="mt-3 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-medium text-secondary-foreground hover:bg-muted"
+                >
+                  Try another file
+                </button>
+              </>
+            ) : (
+              <>
+                <div
+                  className={cn(
+                    'flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary transition-transform',
+                    dragging && 'scale-110',
+                  )}
+                >
+                  <UploadCloud className="size-7" />
+                </div>
+                <p className="mt-3 text-sm font-medium">
+                  Drag & drop or <span className="text-primary">browse</span>
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  PDF, CSV, TXT, or Images (OCR-ready via Tesseract)
+                </p>
+              </>
+            )}
           </div>
 
           {fileName && (
@@ -149,6 +187,8 @@ export function ProcessorView() {
                 onClick={() => {
                   setFileName(undefined)
                   setContent('')
+                  setInvalidFile(false)
+                  if (inputRef.current) inputRef.current.value = ''
                 }}
                 className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label="Remove file"

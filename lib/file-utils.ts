@@ -3,6 +3,34 @@
 
 import type { EvaluationResult } from './types'
 
+// Keywords that strongly indicate academic assignment content
+const ASSIGNMENT_KEYWORDS = [
+  'assignment', 'homework', 'project', 'report', 'solution', 'answer',
+  'question', 'problem', 'submit', 'submission', 'analysis', 'essay',
+  'research', 'study', 'exam', 'quiz', 'task', 'exercise', 'objective',
+  'introduction', 'conclusion', 'methodology', 'references', 'abstract',
+  'algorithm', 'implementation', 'data structure', 'function', 'class',
+  'theorem', 'proof', 'experiment', 'hypothesis', 'result', 'discussion',
+]
+
+/**
+ * Checks whether extracted text looks like an academic assignment.
+ * Returns true if it passes basic content heuristics.
+ */
+export function isLikelyAssignment(text: string): boolean {
+  if (!text || text.trim().length < 50) return false
+
+  // Placeholder-only content (no real text extracted) — let it through;
+  // the user can still fill in the Submission Text field manually.
+  if (text.startsWith('[') && text.endsWith(']')) return true
+
+  const lower = text.toLowerCase()
+  const matchCount = ASSIGNMENT_KEYWORDS.filter((kw) => lower.includes(kw)).length
+
+  // At least 2 keyword hits OR enough text volume (>300 chars) considered valid
+  return matchCount >= 2 || text.trim().length > 300
+}
+
 export async function extractTextFromFile(file: File): Promise<string> {
   const type = file.type
   // Plain text, markdown, CSV — read directly.
